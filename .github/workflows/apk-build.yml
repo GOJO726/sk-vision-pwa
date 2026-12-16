@@ -138,10 +138,15 @@ jobs:
             adb shell am start -a android.intent.action.VIEW -d "skvision://apps" -n com.gojo.skvision/.MainActivity || true
             sleep 6
             adb exec-out screencap -p > shot-3-drawer.png || true
-            # the quotes must survive adb's shell, or the device shell eats the & and y=150 is lost
-            adb shell am start -a android.intent.action.VIEW -d \"skvision://pick?x=60\&y=150\" -n com.gojo.skvision/.MainActivity || true
+            # gesture path 1: pick the drawer button -> the drawer should open
+            # (quotes must survive adb's shell, or the device shell eats the & and loses y)
+            adb shell am start -a android.intent.action.VIEW -d \"skvision://pick?x=279\&y=598\" -n com.gojo.skvision/.MainActivity || true
+            sleep 4
+            adb exec-out screencap -p > shot-4-pick-open.png || true
+            # gesture path 2: pick the first app tile -> it should launch that app
+            adb shell am start -a android.intent.action.VIEW -d \"skvision://pick?x=60\&y=210\" -n com.gojo.skvision/.MainActivity || true
             sleep 5
-            adb exec-out screencap -p > shot-4-pick.png || true
+            adb exec-out screencap -p > shot-5-pick-tile.png || true
             adb shell am start -a android.intent.action.VIEW -d "skvision://launch?package=com.android.settings" -n com.gojo.skvision/.MainActivity || true
             sleep 5
             adb exec-out screencap -p > shot-5-launch.png || true
