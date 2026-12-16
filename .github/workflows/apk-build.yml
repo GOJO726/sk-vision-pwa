@@ -98,8 +98,10 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    # Evidence only. A flaky emulator must never turn a good APK into a failed run.
+    # Evidence only. A flaky emulator must never turn a good APK into a failed run,
+    # and it must never hang the run either.
     continue-on-error: true
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
