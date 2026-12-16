@@ -1,12 +1,19 @@
 package com.gojo.skvision;
 
+import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.media.AudioManager;
 import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
@@ -138,6 +145,102 @@ public class AppsBridge {
     }
 
     @JavascriptInterface public String version() {
-        return "1.0";
+        return "2.0";
+    }
+
+    /* ---------- voice: the phone's own recogniser, nothing recorded or uploaded by us ---------- */
+
+    private SpeechRecognizer recognizer;
+
+    @JavascriptInterface public String voiceStart() {
+        if (!SpeechRecognizer.isRecognitionAvailable(activity)) return "unavailable";
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return "permission";
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { listen(); }
+        });
+        return "ok";
+    }
+
+    @JavascriptInterface public void voiceStop() {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (recognizer != null) {
+                    try { recognizer.stopListening(); } catch (Throwable ignored) { }
+                    try { recognizer.cancel(); } catch (Throwable ignored) { }
+                }
+            }
+        });
+    }
+
+    private void listen() {
+        if (recognizer == null) {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(activity);
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) { Log.i(TAG, "SKV voice ready"); }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float rms) { }
+                @Override public void onBufferReceived(byte[] buffer) { }
+                @Override public void onEndOfSpeech() { }
+                @Override public void onError(int error) {
+                    Log.i(TAG, "SKV voice error " + error);
+                    js("window.SKVisionVoice&&window.SKVisionVoice.onError(" + error + ")");
+                }
+                @Override public void onResults(Bundle results) {
+                    String text = first(results);
+                    Log.i(TAG, "SKV voice result " + text);
+                    js("window.SKVisionVoice&&window.SKVisionVoice.onText(" + org.json.JSONObject.quote(text) + ")");
+                }
+                @Override public void onPartialResults(Bundle partial) {
+                    String text = first(partial);
+                    if (text != null && text.length() > 0) {
+                        js("window.SKVisionVoice&&window.SKVisionVoice.onPartial(" + org.json.JSONObject.quote(text) + ")");
+                    }
+                }
+                @Override public void onEvent(int eventType, Bundle params) { }
+            });
+        }
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+            recognizer.startListening(intent);
+            Log.i(TAG, "SKV voice start");
+        } catch (Throwable t) {
+            Log.w(TAG, "SKV voice start failed", t);
+            js("window.SKVisionVoice&&window.SKVisionVoice.onError(-1)");
+        }
+    }
+
+    private String first(Bundle b) {
+        if (b == null) return "";
+        java.util.ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        return (list == null || list.isEmpty()) ? "" : list.get(0);
+    }
+
+    private void js(final String code) {
+        web.post(new Runnable() {
+            @Override public void run() { web.evaluateJavascript(code, null); }
+        });
+    }
+
+    /* ---------- media keys: no permission, routed by the system to the active session ---------- */
+
+    @JavascriptInterface public void media(String what) {
+        int key = android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+        if ("next".equals(what)) key = android.view.KeyEvent.KEYCODE_MEDIA_NEXT;
+        else if ("prev".equals(what)) key = android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+        else if ("play".equals(what)) key = android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+        try {
+            AudioManager am = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key));
+            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key));
+            Log.i(TAG, "SKV media " + what + " key=" + key);
+        } catch (Throwable t) {
+            Log.w(TAG, "SKV media failed", t);
+        }
     }
 }
