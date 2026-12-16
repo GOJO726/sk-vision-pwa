@@ -23,14 +23,13 @@ jobs:
 
       - name: Unpack the sources
         run: |
-          # Only the android/ tree: an older bundle also carries a workflow file, and a
-          # token without workflows permission must not try to restore it.
-          for z in android-bundle*.zip; do
-            if [ -f "$z" ]; then
-              echo "unpacking $z (android/ only)"
-              unzip -q -o "$z" 'android/*' -d .
-            fi
-          done
+          # Only the newest bundle, and only its android/ tree. Several bundles can sit in the
+          # repo, and an older one must never overwrite the current sources.
+          newest=$(ls -t android-bundle*.zip 2>/dev/null | head -n 1 || true)
+          if [ -n "$newest" ]; then
+            echo "unpacking $newest (android/ only)"
+            unzip -q -o "$newest" 'android/*' -d .
+          fi
 
       - uses: actions/setup-java@v4
         with:
