@@ -1119,7 +1119,7 @@ async function loadHands(st){
   const {FilesetResolver, HandLandmarker} = await import(base + '/vision_bundle.mjs');
   const files = await FilesetResolver.forVisionTasks(base + '/wasm');
   const opts = d => ({baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d},
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minTrackingConfidence: .5});
+    runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .5, minTrackingConfidence: .5});
   try { hl = await HandLandmarker.createFromOptions(files, opts('GPU')); }
   catch { st('GPU busy, using CPU…'); hl = await HandLandmarker.createFromOptions(files, opts('CPU')); }
   window.__hl = hl;
@@ -1205,18 +1205,20 @@ function handle(dt){
     return [];
   }
   if (showSkel) hands.forEach(P => drawHand(P, dist(P[0], P[9])));
-  const P = hands[0], size = dist(P[0], P[9]) || 1, pd = dist(P[4], P[8]) / size;
+  const P = hands[0], size = dist(P[0], P[9]) || 1;
+  const pinchSpan = dist(P[0], P[5]) || 1;   /* wrist to index knuckle: hand size that does not change with distance from the camera */
+  const pd = dist(P[4], P[8]) / pinchSpan;   /* thumb tip to index tip, normalised by that span */
   const ext = (t, p) => dist(P[0], P[t]) > dist(P[0], P[p]) * 1.12;
   const pointing = ext(8, 6) && !ext(12, 10) && !ext(16, 14) && pd > .42;
 
   // cursor: fingertip when pointing, between thumb and index otherwise
-  const tx = pointing ? P[8][0] : (P[4][0] + P[8][0]) / 2, ty = pointing ? P[8][1] : (P[4][1] + P[8][1]) / 2;
+  const tx = P[9][0], ty = P[9][1];   /* middle knuckle: steady while the fingers close, unlike the pinch midpoint */
   if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; }
   const k = pinching ? .4 : .55; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
 
   // pinch (looser than v1 so it catches easier)
-  if (!pinching && pd < .33) pinchStart(size);
-  else if (pinching && pd > .5) pinchEnd();
+  if (!pinching && pd < .30) pinchStart(size);
+  else if (pinching && pd > .45) pinchEnd();   /* hysteresis: engage low, release high, so it cannot flicker */
   if (pend && !drag && (dist([cur.x, cur.y], [pend.x, pend.y]) > 18 || performance.now() - pend.t > 250)) startDrag('panel', pend.o, pend.x, pend.y);
   if (pinching && stroke){
     const np = stroke.panel ? onPanel(stroke.panel, cur.x, cur.y) : penPoint(cur.x, cur.y, size);
