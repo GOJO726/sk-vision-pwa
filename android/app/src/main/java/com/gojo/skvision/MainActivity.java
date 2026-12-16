@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -146,6 +147,15 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "SKV page finished " + url);
                 if (shimJs != null && shimJs.length() > 0) {
                     view.evaluateJavascript(shimJs, null);
+                }
+            }
+
+            /* A dead host is a network error, but a live host serving a 404 is not: the page would
+               render the host's error page instead of the app. Both switch to the bundled copy. */
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                if (request.isForMainFrame() && errorResponse != null && errorResponse.getStatusCode() >= 400) {
+                    Log.w(TAG, "SKV main frame HTTP " + errorResponse.getStatusCode());
+                    if (!offlineMode) loadOffline();
                 }
             }
 
@@ -308,8 +318,18 @@ public class MainActivity extends Activity {
         if (host.equals("apps")) {
             ui.postDelayed(new Runnable() {
                 @Override public void run() {
-                    web.evaluateJavascript(
-                            "window.SKVisionNative && window.SKVisionNative.open && window.SKVisionNative.open()", null);
+                    runJs("(function(){try{if(window.SKVisionNative&&window.SKVisionNative.open){"
+                            + "window.SKVisionNative.open();return 'ok';}return 'missing';}"
+                            + "catch(e){return 'err:'+e.message}})()", "open-apps");
+                }
+            }, 1200);
+        } else if (host.equals("start")) {
+            // Same as tapping the app's own start button; used by the CI emulator to reach the camera.
+            ui.postDelayed(new Runnable() {
+                @Override public void run() {
+                    runJs("(function(){try{var b=document.querySelectorAll('button');"
+                            + "for(var i=0;i<b.length;i++){if(/start/i.test(b[i].textContent||'')){b[i].click();return 'clicked:'+i;}}"
+                            + "return 'nostart';}catch(e){return 'err:'+e.message}})()", "start");
                 }
             }, 1200);
         } else if (host.equals("launch")) {
@@ -321,6 +341,14 @@ public class MainActivity extends Activity {
         } else if (host.equals("offline")) {
             loadOffline();
         }
+    }
+
+    private void runJs(String script, final String label) {
+        web.evaluateJavascript(script, new ValueCallback<String>() {
+            @Override public void onReceiveValue(String value) {
+                Log.i(TAG, "SKV js " + label + " -> " + value);
+            }
+        });
     }
 
     private String readAsset(String name) {
