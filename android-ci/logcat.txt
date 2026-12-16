@@ -1,0 +1,20 @@
+--------- beginning of main
+--------- beginning of system
+--------- beginning of kernel
+12-16 15:05:43.644  2805  2891 I SKVision: SKV apps found: 18
+12-16 15:05:43.686  2805  2891 I SKVision: SKV app list ready in 565ms
+12-16 15:05:44.350  2805  2805 I SKVision: SKV console: Uncaught TypeError: Failed to resolve module specifier "three". Relative references must start with either "/", "./", or "../". (line 0)
+12-16 15:05:45.097  2805  2805 I SKVision: SKV page finished https://sk-vision-five.vercel.app/
+12-16 15:06:22.986  2805  2805 I SKVision: SKV deep link skvision://start
+12-16 15:06:24.285  2805  2805 I SKVision: SKV js start -> "clicked:41"
+12-16 15:06:41.140  2805  2805 I SKVision: SKV deep link skvision://apps
+12-16 15:06:42.352  2805  2805 I SKVision: SKV js open-apps -> "ok"
+12-16 15:06:47.254  2805  2805 I SKVision: SKV deep link skvision://pick?x=279&y=598
+12-16 15:06:48.156  2805  2805 I SKVision: SKV js pick -> "act:skv-quit:"
+12-16 15:06:51.369  2805  2805 I SKVision: SKV deep link skvision://pick?x=60&y=210
+12-16 15:06:52.276  2805  3056 I SKVision: SKV launch com.google.android.projection.gearhead -> true
+12-16 15:06:52.282  2805  2805 I SKVision: SKV started Intent { act=android.intent.action.VIEW dat=https://play.google.com/... flg=0x10000000 }
+12-16 15:06:52.282  2805  2805 I SKVision: SKV js pick -> "act:skv-launch:com.google.android.projection.gearhead"
+12-16 15:06:56.554  2805  2805 I SKVision: SKV deep link skvision://launch?package=com.android.settings
+12-16 15:06:56.555  2805  2805 I SKVision: SKV deep launch com.android.settings -> true
+12-16 15:06:56.641  2805  2805 I SKVision: SKV started Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 pkg=com.android.settings cmp=com.android.settings/.Settings }
