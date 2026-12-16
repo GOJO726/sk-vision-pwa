@@ -34,12 +34,12 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -
 .panel.held{outline-color:var(--acc)}
 .panel[hidden]{display:none}
 .scr{border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative}
-.vfall{position:absolute;inset:0;display:grid;place-content:center;gap:8px;padding:14px;text-align:center;background:#08090d;color:#fff;z-index:3}
+.vfall{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center;background:#08090d;color:#fff;z-index:3;overflow:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .vfall[hidden]{display:none}
-.vfall b{font-size:16px;line-height:1.25}
-.vfall span{font-size:13.5px;line-height:1.3;color:#c9d3e0}
-.vfall .vfrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.vfall button{min-height:42px;font-size:14px;padding:0 14px}
+.vfall b{font-size:16px;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+.vfall span{font-size:13.5px;line-height:1.3;color:#c9d3e0;max-width:min(100%,520px);overflow-wrap:anywhere}
+.vfall .vfrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:100%}
+.vfall button{min-height:42px;font-size:14px;padding:0 14px;max-width:100%}
 .scr{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .scr iframe{width:100%;height:100%;border:0;display:block}
 .scr canvas{width:100%;height:100%;display:block;background:#000}
@@ -796,16 +796,19 @@ const APPS = [
   ['App drawer', '▦', '#2b6cff', 'skv-apps'], ['Voice', '🎙', '#8a5cf6', 'skv-voice'], ['Sound', '🔊', '#0aa6a6', 'skv-sound']
 ];
 const ringEl = $('#ring');
+const RING_R = APPS.length > 16 ? 176 : 152;
 ringEl.innerHTML = APPS.map(([n, ic, c, a, u], i) => {
-  const ang = -Math.PI / 2 + i * Math.PI * 2 / APPS.length, R = APPS.length > 16 ? 176 : 152;
+  const ang = -Math.PI / 2 + i * Math.PI * 2 / APPS.length, R = RING_R;
   return `<button class="app" data-act="${a}" ${u ? `data-u="${u}"` : ''} style="left:${(Math.cos(ang) * R).toFixed(1)}px;top:${(Math.sin(ang) * R).toFixed(1)}px;background:${c};animation-delay:${i * 18}ms">${ic}<span>${n}${a === 'ext' ? ' ↗' : ''}</span></button>`;
-}).join('') + `<button class="app rclose" data-act="ringClose" style="left:0;top:0;background:rgba(0,0,0,.55)">✕<span>Close</span></button>`;
+}).join('') + `<button class="app rclose" data-act="ringClose" style="left:0;top:${RING_R + 48}px;background:rgba(0,0,0,.55)">✕<span>Close</span></button>`;
 let ringOn = false, ringKeep = 0, ringX = 0, ringY = 0;
 function showRing(x, y){ ringOn = true; ringKeep = 3.5; ringEl.hidden = false; ringX = x; ringY = y; ringAt(x, y, 1); ringEl.innerHTML = ringEl.innerHTML; }
 function hideRing(){ ringOn = false; ringEl.hidden = true; }
 function ringAt(x, y, k = .35){
   const R = 185; x = Math.min(Math.max(x, R), W - R); y = Math.min(Math.max(y, R + 40), H - R - 20);
-  ringX += (x - ringX) * k; ringY += (y - ringY) * k; ringEl.style.transform = `translate(${ringX}px,${ringY}px)`;
+  ringX += (x - ringX) * k; ringY += (y - ringY) * k;
+  const shrink = panelAt(x, y) ? .62 : 1;   /* hand over a screen: smaller ring so tiles clear the screen's controls */
+  ringEl.style.transform = `translate(${ringX}px,${ringY}px) scale(${shrink})`;
 }
 function toggleMenu(v){ menu.hidden = v === undefined ? !menu.hidden : !v; }
 let toastT;
