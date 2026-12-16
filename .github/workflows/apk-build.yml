@@ -23,10 +23,12 @@ jobs:
 
       - name: Unpack the sources
         run: |
+          # Only the android/ tree: an older bundle also carries a workflow file, and a
+          # token without workflows permission must not try to restore it.
           for z in android-bundle*.zip; do
             if [ -f "$z" ]; then
-              echo "unpacking $z"
-              unzip -q -o "$z" -d .
+              echo "unpacking $z (android/ only)"
+              unzip -q -o "$z" 'android/*' -d .
             fi
           done
 
@@ -72,6 +74,7 @@ jobs:
           git fetch origin "${GITHUB_REF_NAME}"
           git checkout -B "${GITHUB_REF_NAME}" FETCH_HEAD
           git add -A
+          git reset -q HEAD -- .github 2>/dev/null || true
           if git diff --cached --quiet; then echo "android/ is already in the repo"; exit 0; fi
           git commit -m "android: add APK wrapper sources"
           for attempt in 1 2 3; do
@@ -122,7 +125,7 @@ jobs:
       - name: Install and exercise the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
