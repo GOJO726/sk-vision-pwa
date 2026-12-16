@@ -1,5 +1,5 @@
 /* SK Vision offline cache. Bump VERSION when the files change. */
-const VERSION = 'skv-v2-2026-12-16';
+const VERSION = 'skv-v3-2026-12-16';
 const SHELL = [
   './', './index.html', './cast.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png',
