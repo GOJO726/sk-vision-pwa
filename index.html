@@ -792,11 +792,12 @@ const APPS = [
   ['Maps', '📍', '#34a853', 'maps'], ['Keyboard', '⌨', '#6c7385', 'kb'], ['Draw', '✎', '#ff4f9a', 'draw'],
   ['Pop game', '🎈', '#ffb020', 'game'], ['3D', '🧊', '#14b8d6', 'obj'], ['Space', '✦', '#6b4cff', 'worldT'],
   ['Weather', '☀', '#f5a623', 'wxHere'], ['Instagram', '◎', '#d62976', 'ext', 'https://instagram.com'],
-  ['X', '𝕏', '#222', 'ext', 'https://x.com'], ['Stocks', '📈', '#0f9d58', 'stHere'], ['Netflix', 'N', '#e50914', 'ext', 'https://www.netflix.com'], ['Snapshot', '📸', '#ff7a1a', 'snap'], ['Settings', '⚙', '#555b6e', 'menu']
+  ['X', '𝕏', '#222', 'ext', 'https://x.com'], ['Stocks', '📈', '#0f9d58', 'stHere'], ['Netflix', 'N', '#e50914', 'ext', 'https://www.netflix.com'], ['Snapshot', '📸', '#ff7a1a', 'snap'], ['Settings', '⚙', '#555b6e', 'menu'],
+  ['App drawer', '▦', '#2b6cff', 'skv-apps'], ['Voice', '🎙', '#8a5cf6', 'skv-voice'], ['Sound', '🔊', '#0aa6a6', 'skv-sound']
 ];
 const ringEl = $('#ring');
 ringEl.innerHTML = APPS.map(([n, ic, c, a, u], i) => {
-  const ang = -Math.PI / 2 + i * Math.PI * 2 / APPS.length, R = 152;
+  const ang = -Math.PI / 2 + i * Math.PI * 2 / APPS.length, R = APPS.length > 16 ? 176 : 152;
   return `<button class="app" data-act="${a}" ${u ? `data-u="${u}"` : ''} style="left:${(Math.cos(ang) * R).toFixed(1)}px;top:${(Math.sin(ang) * R).toFixed(1)}px;background:${c};animation-delay:${i * 18}ms">${ic}<span>${n}${a === 'ext' ? ' ↗' : ''}</span></button>`;
 }).join('') + `<button class="app rclose" data-act="ringClose" style="left:0;top:0;background:rgba(0,0,0,.55)">✕<span>Close</span></button>`;
 let ringOn = false, ringKeep = 0, ringX = 0, ringY = 0;
@@ -864,7 +865,24 @@ function micStop(){
   if (micCtx){ micCtx.close().catch(() => {}); micCtx = null; }
   if (rec && recOn){ try { rec.stop(); } catch (e) {} recOn = false; }
 }
+function nativeVoiceInto(el){
+  const N = window.SKVisionNative;
+  window.__skvVoiceTarget = el;
+  try {
+    const r = N.voice();
+    if (typeof r === 'string' && r.trim()){ el.value = r.trim(); toast('Heard: ' + r.trim()); return; }
+    if (r && typeof r.then === 'function'){ r.then(t => { if (t && String(t).trim()){ el.value = String(t).trim(); toast('Heard: ' + String(t).trim()); } }).catch(() => toast('Voice input failed')); return; }
+    toast('Listening. Speak now');
+  } catch (e) { toast('Voice input failed'); }
+}
+/* the APK can hand the recognised words back with SKVisionNative.skvResult(text) */
+window.skvVoiceResult = t => {
+  const el = window.__skvVoiceTarget;
+  if (el && typeof t === 'string' && t.trim()){ el.value = t.trim(); toast('Heard: ' + t.trim()); }
+};
 function dictateInto(el){
+  const N = window.SKVisionNative;
+  if (N && typeof N.voice === 'function'){ nativeVoiceInto(el); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ toast('This browser has no speech recognition. Chrome on Android has it'); return; }
   if (recOn){ try { rec.stop(); } catch (e) {} recOn = false; toast('Stopped listening'); return; }
@@ -898,6 +916,23 @@ const acts = {
   askGo: () => { const v = ($('#askIn') || {}).value || ''; const id = parseId(v); if (!id) return toast('That is not a YouTube link or ID'); askClose(); loadYT(id); front(vid); toast('Playing your video'); },
   askClose: () => askClose(),
   wMic: () => dictateInto($('#wurl')),
+  'skv-apps': () => {
+    const N = window.SKVisionNative;
+    if (N && typeof N.open === 'function'){ try { N.open(); hideRing(); toast('Your phone apps: point at one and pinch'); } catch (e) { toast('The app drawer did not open'); } return; }
+    toast('Opening your phone apps needs the APK build. In the browser this can only show links');
+    showPhone();
+  },
+  'skv-voice': () => {
+    const N = window.SKVisionNative;
+    if (N && typeof N.voice === 'function'){ hideRing(); nativeVoiceInto($('#wurl')); return; }
+    hideRing(); toast('The phone\u2019s own voice input needs the APK build. Using the browser microphone instead');
+    dictateInto($('#wurl'));
+  },
+  'skv-sound': () => {
+    const N = window.SKVisionNative;
+    if (N && typeof N.sound === 'function'){ try { N.sound(); hideRing(); toast('Sound menu opened'); } catch (e) { toast('The sound menu did not open'); } return; }
+    hideRing(); toggleMenu(true); toast('Sound lives in the phone\u2019s own menu. In the browser: Sound on or Sound off in the video bar');
+  },
   resToggle: async e => { try { const st2 = await openCam(camH === 480 ? 720 : 480); toast('Camera now ' + st2.width + 'x' + st2.height + ' at ' + Math.round(st2.frameRate || 0) + ' fps. Higher is sharper, lower is smoother'); } catch (err) { toast('Could not change the camera: ' + (err && err.name)); } },
   micToggle: async e => { if (micStream){ micStop(); e.textContent = '🎙 Mic on'; toast('Mic off'); } else { const ok = await micStart(); if (!ok) return; e.textContent = '🔴 Mic live'; toast('Mic on. Noise suppression and echo cancellation are applied'); } },
   phoneApps: () => { toggleMenu(false); showPhone(); },
@@ -1078,7 +1113,7 @@ let dwellEl = null, dwellT = 0, dwellDone = null;
 const dwellNeed = () => hoverEl && hoverEl.classList.contains('key') ? .38 : hoverEl && hoverEl.classList.contains('app') ? .4 : .55;
 function pick(x, y){
   const el = document.elementFromPoint(x, y), b = el ? el.closest('[data-act]') : null;
-  if (b && mode !== 'ui' && !b.closest('#hud')) return null;   // drawing/game: screens ignore your hand
+  if (b && mode !== 'ui' && !b.closest('#hud') && !b.closest('#ring') && !b.closest('#flatLayer')) return null;   // drawing/game: screens ignore your hand, but the ring and the fullscreen player always answer
   return b;
 }
 function setHover(el){ if (el === hoverEl) return; hoverEl && hoverEl.classList.remove('hover'); hoverEl = el; el && el.classList.add('hover'); }
@@ -1206,6 +1241,9 @@ function handle(dt){
   hx.beginPath(); hx.arc(cur.x, cur.y, pinching ? 9 : pointing ? 11 : 15, 0, 7);
   hx.lineWidth = 3; hx.strokeStyle = mode === 'draw' ? penColor : hot ? '#5ee0ff' : '#fff'; hx.stroke();
   if (pinching){ hx.fillStyle = mode === 'draw' ? penColor : '#5ee0ff'; hx.fill(); }
+  /* aim dot: always show exactly where the hand is pointing */
+  hx.beginPath(); hx.arc(cur.x, cur.y, pinching ? 5 : 4, 0, 7);
+  hx.fillStyle = mode === 'draw' ? penColor : hot ? '#5ee0ff' : '#fff'; hx.fill();
   if (dwellT > .03){
     hx.beginPath(); hx.arc(cur.x, cur.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dwellT / dwellNeed()));
     hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 5; hx.stroke();
