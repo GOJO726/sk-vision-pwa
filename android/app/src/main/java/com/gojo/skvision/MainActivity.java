@@ -338,6 +338,21 @@ public class MainActivity extends Activity {
                 boolean ok = openExternal("package:" + pkg);
                 Log.i(TAG, "SKV deep launch " + pkg + " -> " + ok);
             }
+        } else if (host.equals("pick")) {
+            // Drives the page's own selection chain at a point on screen, for the CI emulator:
+            // elementFromPoint -> closest([data-act]) -> flash (the first thing run() does).
+            final String x = u.getQueryParameter("x");
+            final String y = u.getQueryParameter("y");
+            if (x != null && y != null) {
+                ui.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        runJs("(function(){try{var el=document.elementFromPoint(" + x + "," + y + "),"
+                                + "b=el?el.closest('[data-act]'):null;if(!b)return 'none';"
+                                + "b.classList.add('flash');return 'act:'+b.getAttribute('data-act')+':'+"
+                                + "(b.getAttribute('data-pkg')||'');}catch(e){return 'err:'+e.message}})()", "pick");
+                    }
+                }, 900);
+            }
         } else if (host.equals("offline")) {
             loadOffline();
         }
