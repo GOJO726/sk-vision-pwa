@@ -33,7 +33,13 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -
 .panel.aim{outline-color:rgba(94,224,255,.45)}
 .panel.held{outline-color:var(--acc)}
 .panel[hidden]{display:none}
-.scr{border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.scr{border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9;position:relative}
+.vfall{position:absolute;inset:0;display:grid;place-content:center;gap:8px;padding:14px;text-align:center;background:#08090d;color:#fff;z-index:3}
+.vfall[hidden]{display:none}
+.vfall b{font-size:16px;line-height:1.25}
+.vfall span{font-size:13.5px;line-height:1.3;color:#c9d3e0}
+.vfall .vfrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.vfall button{min-height:42px;font-size:14px;padding:0 14px}
 .scr{transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .scr iframe{width:100%;height:100%;border:0;display:block}
 .scr canvas{width:100%;height:100%;display:block;background:#000}
@@ -120,7 +126,14 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 .wtab.sel{background:rgba(94,224,255,.25);border-color:var(--acc)}
 #flatLayer{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;pointer-events:none}
 #flatLayer>*{pointer-events:auto}
-.panel.flat{width:96vw!important;max-width:760px}
+.panel.flat{width:100vw!important;max-width:none;height:100dvh;border-radius:0;padding:0;background:#000;display:flex;flex-direction:column;box-shadow:none;border:0}
+.panel.flat .scr{flex:1 1 auto;min-height:0;width:100%;aspect-ratio:auto;border-radius:0;margin:0}
+.panel.flat .grab{display:none}
+.panel.flat .bar{flex:0 0 auto;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#0b0d14}
+.panel.flat .bar button{min-height:48px;font-size:16px;padding:0 14px}
+.doneB{display:none}
+.panel.flat .doneB{display:inline-block;background:rgba(94,224,255,.24);border-color:var(--acc)}
+body.flatmode #hud{display:none}
 .hgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .hgrid button{min-height:56px;font-size:16px;padding:0 12px}
 .hgrid .hwide{grid-column:1/-1}
@@ -303,11 +316,11 @@ function makePanel(html, w, cls, dist){
 }
 const q = (o, s) => o.element.querySelector(s);
 const vid = makePanel(`
-  <div class="scr"><iframe class="yt" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+  <div class="scr"><div class="vfall" id="vfall" hidden><b>YouTube is not playing inside this screen</b><span class="vfWhy">YouTube blocks its embedded player here. That is YouTube, not the app. Open the same video in your browser:</span><div class="vfrow"><button data-act="openYT">Open on YouTube</button><button data-act="retryYT">Try again</button></div></div><iframe class="yt" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
   <div class="grab"></div>
   <div class="bar">
     <button data-act="back">−10s</button><button data-act="play" class="playB">Play</button><button data-act="fwd">+10s</button>
-    <button data-act="mute" class="muteB">Sound on</button><button data-act="vidLink">🎬 Play link</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button>
+    <button data-act="mute" class="muteB">Sound on</button><button data-act="vidLink">🎬 Play link</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button><button data-act="flatOff" class="doneB">Done</button>
   </div>`, 760, '', 1950);
 const info = makePanel(`
   <h2>Hand controls</h2>
@@ -554,24 +567,41 @@ async function loadWeather(){
 let ytState = -1, ytTime = 0, muted = true;
 const yt = () => q(vid, '.yt');
 function ytCmd(func, args = []){ yt().contentWindow && yt().contentWindow.postMessage(JSON.stringify({event: 'command', func, args}), '*'); }
-let ytId = '';
+let ytId = '', ytAlive = false, ytWatch = 0, ytPlayTry = 0, ytFrac = 0, ytBytes = 0;
+function ytReallyPlaying(){ return (ytState === 1 || ytState === 3) && (ytFrac > 0 || ytBytes > 0); }
+function ytNotice(on, why){
+  const v = document.getElementById('vfall'); if (!v) return;
+  if (why){ const t = v.querySelector('.vfWhy'); if (t) t.textContent = why; }
+  v.hidden = !on;
+}
+function watchEmbed(){
+  clearTimeout(ytWatch); clearTimeout(ytPlayTry); ytAlive = false;
+  ytNotice(false);
+  ytWatch = setTimeout(() => { if (!ytAlive) ytNotice(true, 'YouTube did not load its player here. That is YouTube, not the app. Open the same video in your browser:'); }, 12000);
+}
 function loadYT(id){
-  ytId = id; const f = yt(); muted = true; ytState = -1; ytTime = 0;
+  ytId = id; const f = yt(); muted = true; ytState = -1; ytTime = 0; ytFrac = 0; ytBytes = 0;
   const origin = location.origin && location.origin !== 'null' ? '&origin=' + encodeURIComponent(location.origin) : '';
   f.onload = () => f.contentWindow.postMessage(JSON.stringify({event: 'listening', id: 1, channel: 'widget'}), '*');
   f.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&playsinline=1&rel=0&mute=1${origin}`;
-  syncBtns();
+  syncBtns(); watchEmbed();
 }
 addEventListener('message', e => {
   if (!/youtube/.test(e.origin)) return;
   let d; try { d = JSON.parse(e.data); } catch { return; }
+  if (d && d.event === 'onError'){ ytNotice(true, 'YouTube refused to play this video inside the app. That is YouTube, not the app. Open the same video in your browser:'); return; }
   const i = d && d.info; if (!i || typeof i !== 'object') return;
+  if (i.videoData && i.videoData.isPlayable === false) ytNotice(true, 'YouTube says this video cannot play inside another app. Open it in your browser:');
+  if ('playerState' in i) ytState = i.playerState;
+  if ('videoLoadedFraction' in i) ytFrac = i.videoLoadedFraction;
+  if ('videoBytesLoaded' in i) ytBytes = i.videoBytesLoaded;
+  if (ytReallyPlaying()){ ytAlive = true; clearTimeout(ytWatch); clearTimeout(ytPlayTry); ytNotice(false); }
   if ('playerState' in i) ytState = i.playerState;
   if ('currentTime' in i) ytTime = i.currentTime;
   if ('muted' in i) muted = i.muted;
   syncBtns();
 });
-function syncBtns(){ q(vid, '.playB').textContent = ytState === 1 ? 'Pause' : 'Play'; q(vid, '.muteB').textContent = muted ? 'Sound on' : 'Mute'; }
+function syncBtns(){ q(vid, '.playB').textContent = ytState === 1 ? 'Pause' : 'Play'; q(vid, '.muteB').textContent = muted ? 'Sound on' : 'Sound off'; }
 function parseId(s){
   s = (s || '').trim();
   const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
@@ -862,7 +892,9 @@ function showBig(){ sheet('Big screen', '<div class="hnote">Phone to TV: Chrome 
 function startApp(){ const b = $('#go'); if (b && !b.disabled) b.click(); }
 const acts = {
   menu: () => toggleMenu(), close: () => toggleMenu(false),
-  vidLink: () => askOpen(), videoLink: () => { toggleMenu(false); askOpen(); },
+  vidLink: () => askOpen(),
+  openYT: () => { if (!ytId) return toast('No video loaded'); try { window.open('https://www.youtube.com/watch?v=' + ytId, '_blank', 'noopener'); } catch { toast('Open youtube.com in your browser'); } },
+  retryYT: () => { if (!ytId) return toast('No video loaded'); loadYT(ytId); toast('Trying the video again'); }, videoLink: () => { toggleMenu(false); askOpen(); },
   askGo: () => { const v = ($('#askIn') || {}).value || ''; const id = parseId(v); if (!id) return toast('That is not a YouTube link or ID'); askClose(); loadYT(id); front(vid); toast('Playing your video'); },
   askClose: () => askClose(),
   wMic: () => dictateInto($('#wurl')),
@@ -882,7 +914,14 @@ const acts = {
   homeApp: e => openExt(e.dataset.u),
   homeCast: () => homeBox('<div class="hnote"><b>Big screen</b><br>Phone to TV: Chrome cannot start Android screen casting. Use Settings, Connected devices, Cast on the phone, then pick the phone on the TV.<br><br>PC or PS5: open cast.html on that machine, then Menu, PS5 cast, and type the 4 digit code.<br><br>An APK could add a real cast button. The browser cannot.</div><div class="row"><button data-act="homeClose">Close</button></div>'),
 
-  play: () => ytCmd(ytState === 1 ? 'pauseVideo' : 'playVideo'),
+  play: () => {
+    const wasPlaying = ytState === 1;
+    ytCmd(wasPlaying ? 'pauseVideo' : 'playVideo');
+    if (!wasPlaying){
+      clearTimeout(ytPlayTry);
+      ytPlayTry = setTimeout(() => { if (!ytReallyPlaying()) ytNotice(true, 'YouTube did not start the video. It is blocking playback in this screen. Open it in your browser:'); }, 7000);
+    }
+  },
   back: () => ytCmd('seekTo', [Math.max(0, ytTime - 10), true]),
   fwd: () => ytCmd('seekTo', [ytTime + 10, true]),
   mute: () => { ytCmd(muted ? 'unMute' : 'mute'); muted = !muted; syncBtns(); if (!muted) toast('Silent? Tap the Unmute button on the video itself once with your finger'); },
@@ -1230,7 +1269,8 @@ function flatOn(o){
   el.style.transform = 'none'; el.style.transformStyle = 'flat'; el.style.position = 'relative';
   for (const p of panels) if (p !== o) p.element.style.display = 'none';
   $('#gl').style.visibility = 'hidden';
-  $('#flatBar').hidden = false;
+  $('#flatBar').hidden = true;
+  document.body.classList.add('flatmode');
 }
 function flatOff(){
   if (!flatO) return;
@@ -1240,6 +1280,7 @@ function flatOff(){
   if (flatParent) flatParent.appendChild(el);
   for (const p of panels) p.element.style.display = '';
   $('#gl').style.visibility = '';
+  document.body.classList.remove('flatmode');
   flatO.position.x += .01;
   flatO = null; flatParent = null; $('#flatBar').hidden = true;
 }
