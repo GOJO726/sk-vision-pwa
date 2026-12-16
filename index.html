@@ -1114,23 +1114,197 @@ function toScr(p){
   const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh);
   return [p.x * vw * s + (W - vw * s) / 2, p.y * vh * s + (H - vh * s) / 2];
 }
+let delegateUsed = 'starting', emptyRun = 0, everGood = false, rebuilding = false, camT0 = 0;
 async function loadHands(st){
   const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const {FilesetResolver, HandLandmarker} = await import(base + '/vision_bundle.mjs');
   const files = await FilesetResolver.forVisionTasks(base + '/wasm');
   const opts = d => ({baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d},
     runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .5, minTrackingConfidence: .5});
-  try { hl = await HandLandmarker.createFromOptions(files, opts('GPU')); }
-  catch { st('GPU busy, using CPU…'); hl = await HandLandmarker.createFromOptions(files, opts('CPU')); }
+  window.__hlFiles = files; window.__hlOpts = opts;
+  const forceCPU = new URLSearchParams(location.search).get('cpu') === '1';
+  try {
+    if (forceCPU) throw new Error('cpu forced by the url');
+    hl = await HandLandmarker.createFromOptions(files, opts('GPU'));
+    delegateUsed = 'GPU';
+  } catch {
+    st('GPU busy, using CPU…');
+    hl = await HandLandmarker.createFromOptions(files, opts('CPU'));
+    delegateUsed = forceCPU ? 'CPU (forced)' : 'CPU';
+  }
   window.__hl = hl;
+}
+/* a GPU delegate that runs but returns nothing is worse than no GPU at all: catch it and rebuild on CPU */
+async function rebuildOnCPU(why){
+  if (rebuilding || !/^GPU/.test(delegateUsed)) return;
+  rebuilding = true; delegateUsed = 'CPU (switching)';
+  try {
+    const {HandLandmarker} = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    hl = await HandLandmarker.createFromOptions(window.__hlFiles, window.__hlOpts('CPU'));
+    window.__hl = hl;
+    delegateUsed = 'CPU (GPU gave nothing)';
+    toast('Hand tracking moved to the CPU: the GPU produced no hand data');
+  } catch { delegateUsed = 'CPU (rebuild failed)'; }
+  rebuilding = false; emptyRun = 0;
 }
 let handsPaused = false;
 function track(now){
   if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT) return;
   lastT = cam.currentTime;
-  try { const t0 = performance.now(); res = hl.detectForVideo(cam, now); const dt = performance.now() - t0; window.__trackMs = Math.round((window.__trackMs ? window.__trackMs * .8 : 0) + dt * .2); frames++; } catch {}
+  try {
+    const t0 = performance.now(); res = hl.detectForVideo(cam, now); const dt = performance.now() - t0;
+    window.__trackMs = Math.round((window.__trackMs ? window.__trackMs * .8 : 0) + dt * .2); frames++;
+    if (!camT0) camT0 = performance.now();
+    const got = !!(res && res.landmarks && res.landmarks.length);
+    if (got){ everGood = true; emptyRun = 0; }
+    else if (!everGood && /^GPU/.test(delegateUsed) && (now - camT0) > 3000 && ++emptyRun >= 5) rebuildOnCPU('five empty results');
+  } catch {}
 }
 
+/* One-euro filter, vendored verbatim from Gery Casiez's reference implementation
+   https://github.com/casiez/oneeurofilter (javascript/OneEuroFilter.js), BSD-3-Clause, Inria 2019.
+   Used instead of the old lerp so the cursor keeps up while the jitter goes. */
+/** 
+ * Author: Gery Casiez 
+ * Details: https://gery.casiez.net/1euro/ 
+ * 
+ * Copyright 2019 Inria 
+ * 
+ * BSD License https://opensource.org/licenses/BSD-3-Clause 
+ * 
+ * Redistribution and use in source and binary forms, with or without 
+ * modification, are permitted provided that the following conditions are met: 
+ * 
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions 
+ * and the following disclaimer. 
+ * 
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions 
+ * and the following disclaimer in the documentation and/or other materials provided with the distribution. 
+ * 
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or 
+ * promote products derived from this software without specific prior written permission. 
+ 
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, 
+ * INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE 
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, 
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; 
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN 
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS 
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
+ * 
+ */ 
+ 
+class LowPassFilter { 
+ 
+ setAlpha(alpha) { 
+ if (alpha<=0.0 || alpha>1.0) 
+ console.log("alpha should be in (0.0., 1.0]"); 
+ this.a = alpha; 
+ } 
+ 
+ constructor(alpha, initval=0.0) { 
+ this.y = this.s = initval; 
+ this.setAlpha(alpha); 
+ this.initialized = false; 
+ } 
+ 
+ filter(value) { 
+ var result; 
+ if (this.initialized) 
+ result = this.a*value + (1.0-this.a) * this.s; 
+ else { 
+ result = value; 
+ this.initialized = true; 
+ } 
+ this.y = value; 
+ this.s = result; 
+ return result; 
+ } 
+ 
+ filterWithAlpha(value, alpha) { 
+ this.setAlpha(alpha); 
+ return this.filter(value); 
+ } 
+ 
+ hasLastRawValue() { 
+ return this.initialized; 
+ } 
+ 
+ lastRawValue() { 
+ return this.y; 
+ } 
+ 
+ lastFilteredValue() { 
+ return this.s; 
+ } 
+ 
+ reset() { 
+ this.initialized = false; 
+ } 
+ 
+} 
+ 
+// ----------------------------------------------------------------- 
+ 
+class OneEuroFilter { 
+ 
+ alpha(cutoff) { 
+ var te = 1.0 / this.freq; 
+ var tau = 1.0 / (2 * Math.PI * cutoff); 
+ return 1.0 / (1.0 + tau/te); 
+ } 
+ 
+ setFrequency(f) { 
+ if (f<=0) console.log("freq should be >0") ; 
+ this.freq = f; 
+ } 
+ 
+ setMinCutoff(mc) { 
+ if (mc<=0) console.log("mincutoff should be >0"); 
+ this.mincutoff = mc; 
+ } 
+ 
+ setBeta(b) { 
+ this.beta_ = b; 
+ } 
+ 
+ setDerivateCutoff(dc) { 
+ if (dc<=0) console.log("dcutoff should be >0") ; 
+ this.dcutoff = dc ; 
+ } 
+ 
+ constructor(freq, mincutoff=1.0, beta_=0.0, dcutoff=1.0) { 
+ this.setFrequency(freq) ; 
+ this.setMinCutoff(mincutoff) ; 
+ this.setBeta(beta_) ; 
+ this.setDerivateCutoff(dcutoff) ; 
+ this.x = new LowPassFilter(this.alpha(mincutoff)) ; 
+ this.dx = new LowPassFilter(this.alpha(dcutoff)) ; 
+ this.lasttime = undefined ; 
+ } 
+ 
+ reset() { 
+ this.x.reset(); 
+ this.dx.reset(); 
+ this.lasttime = undefined; 
+ } 
+ 
+ filter(value, timestamp=undefined) { 
+ // update the sampling frequency based on timestamps 
+ if (this.lasttime!=undefined && timestamp!=undefined && timestamp > this.lasttime) 
+ this.freq = 1.0 / (timestamp-this.lasttime) ; 
+ this.lasttime = timestamp ; 
+ // estimate the current variation per second 
+ var dvalue = this.x.hasLastRawValue() ? (value - this.x.lastFilteredValue())*this.freq : 0.0 ; 
+ var edvalue = this.dx.filterWithAlpha(dvalue, this.alpha(this.dcutoff)) ; 
+ // use it to update the cutoff frequency 
+ var cutoff = this.mincutoff + this.beta_ * Math.abs(edvalue) ; 
+ // filter the given value 
+ return this.x.filterWithAlpha(value, this.alpha(cutoff)) ; 
+ } 
+}
+const filtX = new OneEuroFilter(30, 1.0, 0.007, 1.0), filtY = new OneEuroFilter(30, 1.0, 0.007, 1.0);
+let oneEx = 0, oneEy = 0;
 const cur = {x: 0, y: 0, on: false};
 let pinching = false, hoverEl = null, pend = null;
 let palmT = 0, palmPos = null, palmLock = false, fistT = 0;
@@ -1213,8 +1387,14 @@ function handle(dt){
 
   // cursor: fingertip when pointing, between thumb and index otherwise
   const tx = P[9][0], ty = P[9][1];   /* middle knuckle: steady while the fingers close, unlike the pinch midpoint */
-  if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; }
-  const k = pinching ? .4 : .55; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
+  const ts = performance.now() / 1000;
+  if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; filtX.reset(); filtY.reset(); oneEx = tx; oneEy = ty; }
+  else {
+    const nfx = filtX.filter(tx, ts), nfy = filtY.filter(ty, ts);
+    cur.x = nfx + (nfx - oneEx);   /* one frame of lookahead, paid back from the filter's own lag */
+    cur.y = nfy + (nfy - oneEy);
+    oneEx = nfx; oneEy = nfy;
+  }
 
   // pinch (looser than v1 so it catches easier)
   if (!pinching && pd < .30) pinchStart(size);
@@ -1396,7 +1576,7 @@ function loop(now){
   if (now - fpsT > 1000){
     fps = frames; frames = 0; fpsT = now;
     $('#dot').classList.toggle('ok', tips.length > 0);
-    $('#chipT').textContent = (hl ? (sides ? 'Hands: ' + sides : 'Show your hand') + ` · ${fps} fps` + (window.__trackMs ? ` · ${window.__trackMs} ms` : '') : 'Hands off') + (motionOK && ori ? ' · Motion on' : ' · Motion off');
+    $('#chipT').textContent = (hl ? (sides ? 'Hands: ' + sides : 'Show your hand') + ` · ${delegateUsed}` + ` · ${fps} fps` + (window.__trackMs ? ` · ${window.__trackMs} ms` : '') : 'Hands off') + (motionOK && ori ? ' · Motion on' : ' · Motion off');
   }
   requestAnimationFrame(loop);
 }
