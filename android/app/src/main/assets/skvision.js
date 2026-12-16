@@ -8,7 +8,7 @@
   var B = window.SKVisionAndroid;
   var apps = null;
   var tries = 0;
-  var root, fab, sheet, grid, search, note, devLine, listening = false;
+  var root, fab, sheet, grid, search, note, devLine, listening = false, pendingVoice = null;
 
   var CSS = [
     '#skv-root,#skv-root *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}',
@@ -108,7 +108,7 @@
           var t = records[i].target;
           if (!t || !t.classList || !t.classList.contains('flash')) continue;
           var act = t.getAttribute('data-act') || '';
-          if (act === 'skv-app') { if (B) B.launch(t.getAttribute('data-pkg')); closeSheet(); }
+          if (act === 'skv-launch' || act === 'skv-app') { if (B) B.launch(t.getAttribute('data-pkg')); closeSheet(); }
           else if (act === 'skv-apps') openSheet();
           else if (act === 'skv-voice') toggleVoice();
           else if (act === 'skv-play' || act === 'skv-next' || act === 'skv-prev') { if (B) B.media(act.slice(4)); }
@@ -153,7 +153,7 @@
       var btn = document.createElement('button');
       btn.className = 'app';
       btn.type = 'button';
-      btn.setAttribute('data-act', 'skv-app');
+      btn.setAttribute('data-act', 'skv-launch');
       btn.setAttribute('data-pkg', a.pkg);
       if (a.icon) {
         var img = document.createElement('img');
@@ -206,6 +206,9 @@
     onPartial: function (text) { if (sheet && sheet.classList.contains('on')) { search.value = text; render(text); } },
     onText: function (text) {
       voiceDone();
+      /* the page's voice tile waits on one of these two shapes */
+      if (typeof window.skvVoiceResult === 'function') { try { window.skvVoiceResult(text || ''); } catch (e) {} }
+      if (pendingVoice) { var r = pendingVoice; pendingVoice = null; r(text || ''); }
       if (!text) return;
       if (sheet && sheet.classList.contains('on')) { search.value = text; render(text); }
       else { window.dispatchEvent(new CustomEvent('skvisionvoice', { detail: { text: text } })); }
@@ -226,7 +229,19 @@
     close: function () { if (sheet) closeSheet(); },
     available: !!B,
     apps: function () { return apps || []; },
-    voice: function () { toggleVoice(); },
+    /* Returns a Promise of the recognised text, and also calls window.skvVoiceResult(text),
+       so the page works with either shape. Resolves with '' when the mic is unavailable. */
+    voice: function () {
+      return new Promise(function (resolve) {
+        pendingVoice = resolve;
+        if (!B) { pendingVoice = null; resolve(''); return; }
+        var r = 'fail';
+        try { r = B.voiceStart(); } catch (e) { r = 'fail'; }
+        if (r === 'ok') { listening = true; var m = root && root.querySelector('#skv-mic'); if (m) m.classList.add('on'); }
+        else { pendingVoice = null; if (r === 'unavailable' || r === 'permission') resolve(''); else resolve(''); }
+      });
+    },
+    sound: function () { if (B && B.sound) { try { B.sound(); } catch (e) {} } },
     media: function (what) { if (B) B.media(what); }
   };
 
