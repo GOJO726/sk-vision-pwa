@@ -13,13 +13,13 @@
   var CSS = [
     '#skv-root,#skv-root *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}',
     '#skv-root .skv-fab{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:56px;height:56px;',
-    'border-radius:50%;background:rgba(16,18,26,.86);border:1px solid rgba(94,224,255,.5);color:#5ee0ff;',
+    'border-radius:50%;background:rgba(16,18,26,.94);border:1px solid rgba(94,224,255,.5);color:#5ee0ff;',
     'display:flex;align-items:center;justify-content:center;z-index:2147483000;box-shadow:0 10px 28px rgba(0,0,0,.55);',
-    '-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);touch-action:manipulation;cursor:pointer}',
+    'touch-action:manipulation;cursor:pointer;will-change:transform}',
     '#skv-root .skv-fab.flash,#skv-root .skv-app.flash,#skv-root .skv-mbtn.flash{outline:3px solid #5ee0ff;outline-offset:2px}',
     '#skv-root .skv-fab svg{width:26px;height:26px;display:block}',
-    '#skv-root .skv-sheet{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(7,8,13,.94);display:none;flex-direction:column;',
-    'z-index:2147483001;color:#f4f7ff;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}',
+    '#skv-root .skv-sheet{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(7,8,13,.985);display:none;flex-direction:column;',
+    'z-index:2147483001;color:#f4f7ff}',
     '#skv-root .skv-sheet.skv-on{display:flex}',
     '#skv-root .skv-hd{display:flex;align-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 8px}',
     '#skv-root .skv-hd>*+*{margin-left:10px}',
@@ -123,9 +123,10 @@
   }
 
   function openSheet() {
+    var wasOpen = sheet.classList.contains('skv-on');
     sheet.classList.add('skv-on');
     if (!apps) { note.textContent = 'Reading the app list from this phone...'; load(0); }
-    else { render(search.value); }
+    else if (!wasOpen) { render(search.value); }
   }
   function closeSheet() { sheet.classList.remove('skv-on'); }
 
@@ -136,6 +137,7 @@
     try { parsed = raw ? JSON.parse(raw) : null; } catch (e) { parsed = null; }
     if (parsed && parsed.ready) {
       apps = parsed.apps || [];
+      lastKey = null;
       if (devLine && parsed.device) devLine.textContent = parsed.device;
       note.textContent = apps.length ? 'Tap an app, or point at it and pinch. This list never leaves your phone.' : 'No launchable apps were found on this device.';
       render('');
@@ -145,9 +147,13 @@
     setTimeout(function () { load(attempt + 1); }, 250);
   }
 
+  var lastKey = null;
   function render(filter) {
     if (!grid) return;
     var q = (filter || '').trim().toLowerCase();
+    var key = q + '|' + (apps ? apps.length : -1);
+    if (key === lastKey) return;
+    lastKey = key;
     grid.innerHTML = '';
     if (!apps) return;
     var shown = 0;
