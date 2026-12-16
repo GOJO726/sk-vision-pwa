@@ -883,6 +883,28 @@ window.skvVoiceResult = t => {
   const el = window.__skvVoiceTarget;
   if (el && typeof t === 'string' && t.trim()){ el.value = t.trim(); toast('Heard: ' + t.trim()); }
 };
+/* ---------- native voice handover: the phone's own recogniser needs the microphone to itself ---------- */
+let voiceHold = false, voiceHoldWasOn = false;
+function onNativeVoiceStart(){
+  if (voiceHold) return;
+  voiceHold = true;
+  voiceHoldWasOn = !!(micStream || micCtx || recOn);
+  if (!voiceHoldWasOn) return;
+  micStop();
+  const b = document.querySelector('[data-act="micToggle"]'); if (b) b.textContent = '\uD83C\uDF99 Mic on';
+  toast('Microphone handed to the phone so it can hear you');
+}
+function onNativeVoiceEnd(){
+  if (!voiceHold) return;
+  voiceHold = false;
+  if (!voiceHoldWasOn) return;
+  voiceHoldWasOn = false;
+  micStart().then(ok => { if (!ok) return; const b = document.querySelector('[data-act="micToggle"]'); if (b) b.textContent = '\uD83D\uDD34 Mic live'; }).catch(() => {});
+}
+for (const t of [document, window]){
+  t.addEventListener('skvisionvoicestart', onNativeVoiceStart);
+  t.addEventListener('skvisionvoiceend', onNativeVoiceEnd);
+}
 function dictateInto(el){
   const N = window.SKVisionNative;
   if (N && typeof N.voice === 'function'){ nativeVoiceInto(el); return; }
