@@ -138,9 +138,9 @@ jobs:
             adb shell am start -a android.intent.action.VIEW -d "skvision://apps" -n com.gojo.skvision/.MainActivity || true
             sleep 6
             adb exec-out screencap -p > shot-3-drawer.png || true
-            adb shell input tap 279 598 || true
-            sleep 3
-            adb exec-out screencap -p > shot-4-drawer-tap.png || true
+            adb shell am start -a android.intent.action.VIEW -d "skvision://pick?x=60&y=150" -n com.gojo.skvision/.MainActivity || true
+            sleep 5
+            adb exec-out screencap -p > shot-4-pick.png || true
             adb shell am start -a android.intent.action.VIEW -d "skvision://launch?package=com.android.settings" -n com.gojo.skvision/.MainActivity || true
             sleep 5
             adb exec-out screencap -p > shot-5-launch.png || true
