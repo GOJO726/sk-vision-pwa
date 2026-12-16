@@ -307,7 +307,7 @@ const vid = makePanel(`
   <div class="grab"></div>
   <div class="bar">
     <button data-act="back">−10s</button><button data-act="play" class="playB">Play</button><button data-act="fwd">+10s</button>
-    <button data-act="flat" data-p="vid">👆 Touch</button><button data-act="mute" class="muteB">Sound on</button><button data-act="vidLink">🎬 Play link</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button>
+    <button data-act="mute" class="muteB">Sound on</button><button data-act="vidLink">🎬 Play link</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button>
   </div>`, 760, '', 1950);
 const info = makePanel(`
   <h2>Hand controls</h2>
@@ -318,7 +318,7 @@ const info = makePanel(`
   <p><b>Open palm, hold still</b> for the menu</p>`, 400, 'info');
 const web = makePanel(`
   <div class="wbar"><button data-act="wBack">Back</button><button data-act="wReload">Reload</button>
-    <a class="btn wOpen" target="_blank" rel="noopener">Open in <span class="bname">browser</span></a><button data-act="wMic">🎙 Speak</button><button data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
+    <a class="btn wOpen" target="_blank" rel="noopener">Open in <span class="bname">browser</span></a><button data-act="wMic">🎙 Speak</button><button data-act="wClose">Close</button></div>
   <div class="wtabs"><span class="wtabList"></span><button class="wnew" data-act="wNewTab">+ Tab</button></div>
   <div class="wbox"><div class="wframes"></div>
     <div class="wblock" hidden><b class="wbName">This site</b><p class="wbMsg"></p><a class="btn wbGo" target="_blank" rel="noopener">Open</a></div></div>
@@ -334,7 +334,7 @@ const kb = makePanel(`<div class="kout"><span class="ktext"></span><i class="kca
 kb.element.hidden = true;
 const PLAYLISTS = [['Top Hits', '37i9dQZF1DXcBWIGoYBM5M'], ['Top 50 India', '37i9dQZEVXbLZ52XmnySJg'], ['Top 50 Global', '37i9dQZEVXbMDoHDwVN2tF'], ['Lofi beats', '37i9dQZF1DWWQRwui0ExPn']];
 const sp = makePanel(`
-  <div class="wbar"><b style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">♫ Spotify</b><button data-act="flat" data-p="sp">👆 Touch</button><button data-act="spClose">Close</button></div>
+  <div class="wbar"><b style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">♫ Spotify</b><button data-act="spClose">Close</button></div>
   <div class="wbox" style="height:380px;background:#121212"><div class="spHost"></div></div>
   <div class="bar" style="margin-top:10px"><button data-act="spBack">−15s</button><button data-act="spToggle" class="spPlay">Play</button><button data-act="spFwd">+15s</button></div>
   <div class="wlinks">${PLAYLISTS.map(([n, id]) => `<button data-act="spList" data-id="${id}">${n}</button>`).join('')}</div>`, 720, 'spp', 1300);
