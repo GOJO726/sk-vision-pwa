@@ -56,9 +56,9 @@
     '  <button class="x" id="skv-close" data-act="skv-close" aria-label="Close">&#215;</button></div>',
     '  <div class="searchwrap"><input class="search" id="skv-q" type="search" placeholder="Search apps, or tap the mic" autocomplete="off">',
     '  <button class="mic" id="skv-mic" data-act="skv-voice" aria-label="Search by voice">&#127908;</button></div>',
+    '  <div class="body"><div class="grid" id="skv-grid"></div><div class="note" id="skv-note"></div></div>',
     '  <div class="media"><button class="mbtn" data-act="skv-prev">&#9198;</button><button class="mbtn" data-act="skv-play">&#9199;</button>',
     '  <button class="mbtn" data-act="skv-next">&#9197;</button></div>',
-    '  <div class="body"><div class="grid" id="skv-grid"></div><div class="note" id="skv-note"></div></div>',
     '  <div class="foot"><button id="skv-reload" data-act="skv-reload">Reload app</button><button id="skv-quit" data-act="skv-quit">Exit</button></div>',
     '</div>'
   ].join('');
