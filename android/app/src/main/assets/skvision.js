@@ -18,28 +18,33 @@
     '-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);touch-action:manipulation;cursor:pointer}',
     '#skv-root .fab.flash,#skv-root .app.flash,#skv-root .mbtn.flash{outline:3px solid #5ee0ff;outline-offset:2px}',
     '#skv-root .fab svg{width:26px;height:26px;display:block}',
-    '#skv-root .sheet{position:fixed;inset:0;background:rgba(7,8,13,.94);display:none;flex-direction:column;',
+    '#skv-root .sheet{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(7,8,13,.94);display:none;flex-direction:column;',
     'z-index:2147483001;color:#f4f7ff;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}',
     '#skv-root .sheet.on{display:flex}',
-    '#skv-root .hd{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 8px}',
+    '#skv-root .hd{display:flex;align-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 8px}',
+    '#skv-root .hd>*+*{margin-left:10px}',
     '#skv-root .hd .t{flex:1;font-size:17px;font-weight:600}',
     '#skv-root .hd .sub{font-size:11px;color:#8d96a8;font-weight:400;display:block;margin-top:2px}',
     '#skv-root .x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:transparent;color:#f4f7ff;font-size:20px;cursor:pointer}',
-    '#skv-root .searchwrap{display:flex;gap:8px;padding:6px 14px 10px}',
+    '#skv-root .searchwrap{display:flex;padding:6px 14px 10px}',
+    '#skv-root .searchwrap>*+*{margin-left:8px}',
     '#skv-root .search{flex:1;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#f4f7ff;font-size:15px;outline:none}',
     '#skv-root .mic{width:46px;border-radius:14px;border:1px solid rgba(94,224,255,.45);background:rgba(94,224,255,.1);color:#5ee0ff;font-size:18px;cursor:pointer}',
     '#skv-root .mic.on{background:#5ee0ff;color:#08121a}',
     '#skv-root .body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px 12px}',
-    '#skv-root .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:16px 6px;padding:6px 4px 8px}',
-    '#skv-root .app{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;color:#dfe6f5;font-size:11px;text-align:center;padding:4px 2px;border-radius:16px;cursor:pointer;touch-action:manipulation}',
+    '#skv-root .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));grid-gap:16px 6px;gap:16px 6px;padding:6px 4px 8px}',
+    '#skv-root .app{display:flex;flex-direction:column;align-items:center;background:none;border:0;color:#dfe6f5;font-size:11px;text-align:center;padding:4px 2px;border-radius:16px;cursor:pointer;touch-action:manipulation}',
     '#skv-root .app:active{background:rgba(94,224,255,.12)}',
+    '#skv-root .app>*+*{margin-top:7px}',
     '#skv-root .app img{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.07);display:block}',
     '#skv-root .app .ph{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#9fb3c8}',
     '#skv-root .app span{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '#skv-root .note{padding:10px 6px 0;color:#8d96a8;font-size:11.5px;line-height:1.5}',
-    '#skv-root .media{display:flex;gap:10px;justify-content:center;padding:10px 14px 0}',
+    '#skv-root .media{display:flex;justify-content:center;padding:10px 14px 0}',
+    '#skv-root .media>*+*{margin-left:10px}',
     '#skv-root .mbtn{width:54px;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dfe6f5;font-size:16px;cursor:pointer}',
-    '#skv-root .foot{display:flex;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.08)}',
+    '#skv-root .foot{display:flex;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.08)}',
+    '#skv-root .foot>*+*{margin-left:8px}',
     '#skv-root .foot button{flex:1;padding:11px;border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dfe6f5;font-size:13px;cursor:pointer}',
     '#skv-root .empty{padding:26px 8px;color:#8d96a8;font-size:13px;text-align:center}'
   ].join('');
@@ -182,6 +187,28 @@
   }
 
   /* ---------- voice ---------- */
+
+  /* The page holds the microphone for its own capture, and Android gives the mic to one
+     client at a time, so the recogniser would get silence while the page still listens.
+     We ask the page to let go first and hand it back after. The page-side hook is
+     window.addEventListener('skvisionvoicestart' / 'skvisionvoiceend'). */
+  function voiceHandover() {
+    try { window.dispatchEvent(new CustomEvent('skvisionvoicestart')); } catch (e) {}
+  }
+  function voiceHandback() {
+    try { window.dispatchEvent(new CustomEvent('skvisionvoiceend')); } catch (e) {}
+  }
+  var voiceWatchdog = 0;
+  function startWatchdog() {
+    clearTimeout(voiceWatchdog);
+    voiceWatchdog = setTimeout(function () {
+      if (!pendingVoice) return;
+      var r = pendingVoice; pendingVoice = null;
+      voiceDone(); voiceHandback(); try { if (B) B.voiceStop(); } catch (e) {}
+      r('');
+    }, 12000);
+  }
+
   function toggleVoice() {
     if (!B) return;
     if (listening) { try { B.voiceStop(); } catch (e) {} return; }
@@ -206,6 +233,7 @@
     onPartial: function (text) { if (sheet && sheet.classList.contains('on')) { search.value = text; render(text); } },
     onText: function (text) {
       voiceDone();
+      voiceHandback();
       /* the page's voice tile waits on one of these two shapes */
       if (typeof window.skvVoiceResult === 'function') { try { window.skvVoiceResult(text || ''); } catch (e) {} }
       if (pendingVoice) { var r = pendingVoice; pendingVoice = null; r(text || ''); }
@@ -214,8 +242,13 @@
       else { window.dispatchEvent(new CustomEvent('skvisionvoice', { detail: { text: text } })); }
       if (B) B.voiceStop();
     },
-    onError: function (code) { voiceDone(); if (note) note.textContent = 'Voice search stopped (' + code + ').'; },
-    onEnd: function () { voiceDone(); }
+    onError: function (code) {
+      voiceDone();
+      voiceHandback();
+      if (pendingVoice) { var r = pendingVoice; pendingVoice = null; r(''); }
+      if (note) note.textContent = 'Voice search stopped (' + code + ').';
+    },
+    onEnd: function () { voiceDone(); voiceHandback(); }
   };
 
   function boot() {
@@ -235,10 +268,23 @@
       return new Promise(function (resolve) {
         pendingVoice = resolve;
         if (!B) { pendingVoice = null; resolve(''); return; }
-        var r = 'fail';
-        try { r = B.voiceStart(); } catch (e) { r = 'fail'; }
-        if (r === 'ok') { listening = true; var m = root && root.querySelector('#skv-mic'); if (m) m.classList.add('on'); }
-        else { pendingVoice = null; if (r === 'unavailable' || r === 'permission') resolve(''); else resolve(''); }
+        voiceHandover();
+        /* give the page a moment to actually stop its capture before we take the mic */
+        setTimeout(function () {
+          var r = 'fail';
+          try { r = B.voiceStart(); } catch (e) { r = 'fail'; }
+          if (r === 'ok') {
+            listening = true;
+            var m = root && root.querySelector('#skv-mic');
+            if (m) m.classList.add('on');
+            startWatchdog();
+          } else {
+            pendingVoice = null;
+            voiceHandback();
+            if (note && r === 'unavailable') note.textContent = 'This phone has no speech recogniser.';
+            resolve('');
+          }
+        }, 220);
       });
     },
     sound: function () { if (B && B.sound) { try { B.sound(); } catch (e) {} } },
