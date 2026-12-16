@@ -226,6 +226,20 @@ public class AppsBridge {
         });
     }
 
+    /* ---------- sound: our own sheet, the system volume overlay ---------- */
+
+    @JavascriptInterface public void sound() {
+        try {
+            AudioManager am = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI);
+            }
+            Log.i(TAG, "SKV sound");
+        } catch (Throwable t) {
+            Log.w(TAG, "SKV sound failed", t);
+        }
+    }
+
     /* ---------- media keys: no permission, routed by the system to the active session ---------- */
 
     @JavascriptInterface public void media(String what) {
