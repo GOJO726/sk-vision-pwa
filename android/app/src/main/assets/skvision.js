@@ -18,7 +18,7 @@
     'touch-action:manipulation;cursor:pointer;will-change:transform}',
     '#skv-root .skv-fab.flash,#skv-root .skv-app.flash,#skv-root .skv-mbtn.flash{outline:3px solid #5ee0ff;outline-offset:2px}',
     '#skv-root .skv-fab svg{width:26px;height:26px;display:block}',
-    '#skv-root .skv-sheet{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(7,8,13,.985);display:none;flex-direction:column;',
+    '#skv-root .skv-sheet{position:fixed;top:0;right:0;bottom:0;left:0;background:#07080d;display:none;flex-direction:column;',
     'z-index:2147483001;color:#f4f7ff}',
     '#skv-root .skv-sheet.skv-on{display:flex}',
     '#skv-root .skv-hd{display:flex;align-items:center;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 8px}',
