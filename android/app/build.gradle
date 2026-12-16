@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The web app lives at the repo root. Stage those files into the APK's assets so the
+// app has a working offline copy, without duplicating them in git.
+def repoRoot = rootProject.projectDir.parentFile
+def stagedWeb = layout.buildDirectory.dir('staged-web')
+
+def stageWebAssets = tasks.register('stageWebAssets', Sync) {
+    from(repoRoot) {
+        include 'index.html', 'cast.html', 'sw.js', 'manifest.webmanifest'
+        include 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'
+        include 'apple-touch-icon-180.png', 'favicon-32.png', 'favicon.ico'
+    }
+    into stagedWeb
+}
+
+android {
+    namespace 'com.gojo.skvision'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.gojo.skvision'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [stagedWeb.get().asFile]
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ''
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+tasks.configureEach { t ->
+    if (t.name.toLowerCase().contains('assets') && t.name.toLowerCase().contains('merge')) {
+        t.dependsOn(stageWebAssets)
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
