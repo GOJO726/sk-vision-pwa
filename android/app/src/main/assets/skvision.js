@@ -83,8 +83,11 @@
     search = shadow.getElementById('q');
     note = shadow.getElementById('note');
 
+    /* Let our own buttons run first, then stop the tap before the app underneath sees it.
+       Bubble phase, not capture: a capture listener on the shadow root would swallow the
+       tap before it reached the button inside it. */
     ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'click', 'mousedown', 'mouseup']
-      .forEach(function (ev) { shadow.addEventListener(ev, stop, true); });
+      .forEach(function (ev) { shadow.addEventListener(ev, stop, false); });
 
     fab.addEventListener('click', openSheet);
     shadow.getElementById('close').addEventListener('click', closeSheet);
